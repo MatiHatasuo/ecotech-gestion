@@ -1,0 +1,5 @@
+__pycache__/
+*.db
+clave.key
+ecotech.log
+salidas/
