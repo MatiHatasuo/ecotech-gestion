@@ -1,7 +1,7 @@
 import unittest
 from datetime import datetime, timedelta
 
-from ecotech.excepciones import AccesoDenegadoError, AutenticacionError, ValidacionError
+from ecotech.excepciones import AccesoDenegadoError, AutenticacionError, ErrorBaseDatos, ValidacionError
 from ecotech.seguridad import Rol, ServicioSeguridad, Sesion, Usuario, Validador
 from tests.base import BaseTest, CLAVE_PRUEBA_PWD
 
@@ -85,6 +85,21 @@ class TestAcceso(BaseTest):
         s = Sesion(u)
         with self.assertRaises(AccesoDenegadoError):
             s.exigir_permiso("empleados")
+
+    def test_admin_crea_usuario_y_este_puede_iniciar_sesion(self):
+        emp = self.nuevo_empleado()
+        self.acceso.crear_usuario("camila.r", "Clave-Segura-999", Rol.GERENTE, emp, sesion=self.sesion)
+        s = self.acceso.iniciar_sesion("camila.r", "Clave-Segura-999")
+        self.assertIs(s.usuario.rol, Rol.GERENTE)
+        self.assertTrue(s.usuario.tiene_permiso("informes"))
+        self.assertFalse(s.usuario.tiene_permiso("empleados"))
+        with self.assertRaises(ErrorBaseDatos):        # un empleado solo puede tener una cuenta
+            self.acceso.crear_usuario("camila.2", "Clave-Segura-999", Rol.EMPLEADO, emp, sesion=self.sesion)
+
+    def test_contrasena_debil_no_crea_usuario(self):
+        emp = self.nuevo_empleado()
+        with self.assertRaises(ValidacionError):
+            self.acceso.crear_usuario("camila.r", "debil", Rol.EMPLEADO, emp, sesion=self.sesion)
 
     def test_solo_admin_crea_usuarios(self):
         emp = self.nuevo_empleado()

@@ -96,11 +96,26 @@ def login(c):
     return None
 
 
+def crear_usuario(c, s):
+    """Crea una cuenta de acceso para un empleado existente (solo ADMIN_RRHH)."""
+    roles = {"1": Rol.ADMIN_RRHH, "2": Rol.GERENTE, "3": Rol.EMPLEADO}
+    empleado = c["personal"].obtener_empleado(s, pedir("ID del empleado: ", int))
+    nombre = input("Nombre de usuario: ").strip()
+    rol = roles.get(input("Rol (1 ADMIN_RRHH, 2 GERENTE, 3 EMPLEADO): ").strip())
+    if rol is None:
+        print("  Rol inválido."); return
+    clave = getpass.getpass("Contraseña (10+ caracteres, mayús., minús., número, símbolo): ")
+    if clave != getpass.getpass("Repita la contraseña: "):
+        print("  Las contraseñas no coinciden."); return
+    c["acceso"].crear_usuario(nombre, clave, rol, empleado, sesion=s)
+    print(f"  Usuario «{nombre}» creado con rol {rol.value}.")
+
+
 def menu_empleados(c, s):
     g = c["personal"]
     while True:
         print("\n-- Empleados --\n1 Registrar  2 Listar  3 Buscar  4 Ver con salario en USD (API)"
-              "  5 Editar  6 Eliminar  0 Volver")
+              "  5 Editar  6 Eliminar  7 Crear usuario  0 Volver")
         op = input("> ").strip()
         try:
             if op == "1":
@@ -125,6 +140,8 @@ def menu_empleados(c, s):
                 print("  Actualizado.")
             elif op == "6":
                 g.eliminar_empleado(s, pedir("ID: ", int)); print("  Eliminado.")
+            elif op == "7":
+                crear_usuario(c, s)
             elif op == "0":
                 return
         except ValueError:
