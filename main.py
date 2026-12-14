@@ -16,7 +16,7 @@ from ecotech.dominio import Empleado
 from ecotech.excepciones import ErrorEcoTech
 from ecotech.gestores import GestorAcceso, GestorPersonal, GestorProyectos
 from ecotech.informes import InformeExcel, InformePDF
-from ecotech.seguridad import Rol, ServicioSeguridad
+from ecotech.seguridad import Rol, ServicioSeguridad, Validador
 
 RUTA_BD = "ecotech.db"
 RUTA_CLAVE = Path("clave.key")
@@ -68,21 +68,43 @@ def configurar():
     }
 
 
+def pedir_contrasena_nueva() -> str:
+    """Pide la contraseña y la confirmación; solo repite ESTA pregunta si hay error."""
+    while True:
+        clave = getpass.getpass("Contraseña (10+ caracteres, mayús., minús., número, símbolo): ")
+        if not Validador.validar_contrasena_segura(clave):
+            print("  La contraseña no cumple la política de seguridad. Intente nuevamente.")
+            continue
+        if clave != getpass.getpass("Repita la contraseña: "):
+            print("  Las contraseñas no coinciden. Intente nuevamente.")
+            continue
+        return clave
+
+
 def arranque_primer_admin(c):
     print("=== Primer uso: crear al administrador de RR.HH. ===")
-    while True:
+    while True:                                   # 1) datos del empleado
         try:
             e = Empleado(input("Nombre completo: ").strip(), input("Dirección: ").strip(),
                          input("Teléfono: ").strip(), input("Correo: ").strip(),
                          pedir_fecha("Inicio de contrato"), pedir("Salario: ", float))
-            usuario = input("Nombre de usuario: ").strip()
-            clave = getpass.getpass("Contraseña (10+ caracteres, mayús., minús., número, símbolo): ")
-            c["r_emp"].insertar(e)
-            c["acceso"].crear_usuario(usuario, clave, Rol.ADMIN_RRHH, e)
-            print("Administrador creado.\n")
-            return
+            break
         except ErrorEcoTech as err:
             print(f"  Error: {err}")
+    while True:                                   # 2) nombre de usuario
+        usuario = input("Nombre de usuario: ").strip()
+        if Validador.validar_nombre_usuario(usuario):
+            break
+        print("  Nombre de usuario inválido (3-30 caracteres: letras, números, . _ -).")
+    clave = pedir_contrasena_nueva()              # 3) contraseña (se valida ANTES de guardar nada)
+    try:
+        c["r_emp"].insertar(e)
+        c["acceso"].crear_usuario(usuario, clave, Rol.ADMIN_RRHH, e)
+        print("Administrador creado.\n")
+    except ErrorEcoTech as err:
+        c["r_emp"].eliminar(e.id)                 # no deja un empleado huérfano si algo falla
+        print(f"  Error: {err}")
+        arranque_primer_admin(c)
 
 
 def login(c):
@@ -104,9 +126,7 @@ def crear_usuario(c, s):
     rol = roles.get(input("Rol (1 ADMIN_RRHH, 2 GERENTE, 3 EMPLEADO): ").strip())
     if rol is None:
         print("  Rol inválido."); return
-    clave = getpass.getpass("Contraseña (10+ caracteres, mayús., minús., número, símbolo): ")
-    if clave != getpass.getpass("Repita la contraseña: "):
-        print("  Las contraseñas no coinciden."); return
+    clave = pedir_contrasena_nueva()
     c["acceso"].crear_usuario(nombre, clave, rol, empleado, sesion=s)
     print(f"  Usuario «{nombre}» creado con rol {rol.value}.")
 
